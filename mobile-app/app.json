@@ -16,7 +16,10 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -29,7 +32,20 @@
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
         }
-      ]
-    ]
+      ],
+      "expo-router"
+    ],
+    "scheme": "safedose",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "b759c870-91dd-4f7a-b7f0-603b6795dfc9"
+      }
+    },
+    "owner": "gabriella.alexis"
   }
 }

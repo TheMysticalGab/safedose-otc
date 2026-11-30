@@ -13,9 +13,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, radius } from '../theme';
 
-type Props = { onScanned: (code: string) => void; onSearch: () => void };
+type Props = { onScanned: (code: string) => void; onSearch: () => void; onClose?: () => void };
 
-export function ScanScreen({ onScanned, onSearch }: Props) {
+export function ScanScreen({ onScanned, onSearch, onClose }: Props) {
   const [permission, requestPermission] = useCameraPermissions();
   const [manual, setManual] = useState(false);
   const [typed, setTyped] = useState('');
@@ -84,6 +84,11 @@ export function ScanScreen({ onScanned, onSearch }: Props) {
             <Text style={styles.link}>Type the barcode number instead</Text>
           </Pressable>
           {manual && manualEntry}
+          {onClose ? (
+            <Pressable onPress={onClose} style={styles.linkButton}>
+              <Text style={styles.mutedLink}>Cancel</Text>
+            </Pressable>
+          ) : null}
         </KeyboardAvoidingView>
       </SafeAreaView>
     );
@@ -99,6 +104,11 @@ export function ScanScreen({ onScanned, onSearch }: Props) {
       />
       <SafeAreaView style={styles.overlay} pointerEvents="box-none">
         <View style={styles.header}>
+          {onClose ? (
+            <Pressable onPress={onClose} hitSlop={12} style={styles.close} accessibilityRole="button">
+              <Text style={styles.closeText}>Cancel</Text>
+            </Pressable>
+          ) : null}
           <Text style={styles.overlayTitle}>Scan the barcode</Text>
           <Text style={styles.overlayBody}>Line up the barcode on the medicine box or bottle inside the frame.</Text>
         </View>
@@ -166,6 +176,9 @@ const styles = StyleSheet.create({
   ghostFlex: { flex: 1 },
   linkButton: { paddingVertical: 10, alignItems: 'center' },
   link: { color: colors.primary, fontSize: 16, fontWeight: '600' },
+  mutedLink: { color: colors.textMuted, fontSize: 16, fontWeight: '600' },
+  close: { alignSelf: 'flex-end', marginBottom: -4 },
+  closeText: { color: '#fff', fontSize: 16, fontWeight: '600' },
   overlayLink: { color: '#fff', fontSize: 16, fontWeight: '600' },
   manualCard: { backgroundColor: colors.card, borderRadius: radius.card, padding: 16, gap: 12 },
   manualLabel: { fontSize: 15, fontWeight: '600', color: colors.text },

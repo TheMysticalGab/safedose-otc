@@ -7,7 +7,13 @@ import { LabelResult } from '../lib/dailymed';
 import { isDirections, LabelSection, SECTION } from '../lib/splParser';
 import { colors, radius } from '../theme';
 
-type Props = { result: LabelResult; onScanAgain: () => void };
+type Props = {
+  result: LabelResult;
+  onScanAgain: () => void;
+  /** When given, a main button uses this medicine (e.g. to set up a box). */
+  onUse?: () => void;
+  useLabel?: string;
+};
 
 const WARNING_CODES = new Set<string>([
   SECTION.warnings,
@@ -96,7 +102,7 @@ function Collapsible({ group }: { group: LabelSection[] }) {
   );
 }
 
-export function ResultScreen({ result, onScanAgain }: Props) {
+export function ResultScreen({ result, onScanAgain, onUse, useLabel = 'Use this medicine' }: Props) {
   const { label, limits } = result;
   const groups = groupSections(label.sections);
 
@@ -173,9 +179,20 @@ export function ResultScreen({ result, onScanAgain }: Props) {
       </ScrollView>
 
       <SafeAreaView edges={['bottom']} style={styles.bottomBar}>
-        <Pressable style={styles.button} onPress={onScanAgain}>
-          <Text style={styles.buttonText}>Scan another</Text>
-        </Pressable>
+        {onUse ? (
+          <View style={styles.barRow}>
+            <Pressable style={[styles.barSecondary]} onPress={onScanAgain}>
+              <Text style={styles.secondaryButtonText}>Scan another</Text>
+            </Pressable>
+            <Pressable style={[styles.button, styles.barMain]} onPress={onUse}>
+              <Text style={styles.buttonText}>{useLabel}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <Pressable style={styles.button} onPress={onScanAgain}>
+            <Text style={styles.buttonText}>Scan another</Text>
+          </Pressable>
+        )}
       </SafeAreaView>
     </SafeAreaView>
   );
@@ -250,4 +267,15 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   buttonText: { color: colors.primaryText, fontSize: 17, fontWeight: '600' },
+  barRow: { flexDirection: 'row', gap: 10 },
+  barMain: { flex: 1.4 },
+  barSecondary: {
+    flex: 1,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    borderRadius: radius.button,
+    paddingVertical: 14,
+    alignItems: 'center',
+    marginBottom: 8,
+  },
 });

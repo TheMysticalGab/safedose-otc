@@ -18,16 +18,20 @@ export function SearchScreen({ onSelect, onBack, notFoundCode }: Props) {
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(0);
 
-  // Search as the user types, waiting for a short pause.
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
+  const changeQuery = (text: string) => {
+    setQuery(text);
+    if (text.trim().length < 2) {
       latest.current++; // ignore any search still in flight
       setResults(null);
       setError(null);
       setLoading(false);
-      return;
     }
+  };
+
+  // Search as the user types, waiting for a short pause.
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) return;
     const id = ++latest.current;
     const timer = setTimeout(async () => {
       setLoading(true);
@@ -64,7 +68,7 @@ export function SearchScreen({ onSelect, onBack, notFoundCode }: Props) {
         <TextInput
           style={styles.input}
           value={query}
-          onChangeText={setQuery}
+          onChangeText={changeQuery}
           placeholder="e.g. Children’s Tylenol, ibuprofen"
           placeholderTextColor={colors.textMuted}
           autoFocus

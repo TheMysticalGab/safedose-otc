@@ -64,10 +64,17 @@ async function setIdFromNdc(ndc: string): Promise<string | null> {
   return typeof id === 'string' ? id : null;
 }
 
+// Labels already downloaded this session, so going back and forth is instant.
+const labelCache = new Map<string, ParsedLabel>();
+
 async function fetchLabel(setId: string): Promise<ParsedLabel> {
+  const cached = labelCache.get(setId);
+  if (cached) return cached;
   const res = await get(`${DAILYMED}/spls/${encodeURIComponent(setId)}.xml`);
   if (!res.ok) throw new LookupError(`DailyMed error ${res.status}`, 'network');
-  return parseSpl(await res.text());
+  const label = parseSpl(await res.text());
+  labelCache.set(setId, label);
+  return label;
 }
 
 export async function lookupBarcode(data: string): Promise<LabelResult> {
