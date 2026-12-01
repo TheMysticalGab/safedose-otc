@@ -1,0 +1,74 @@
+rules_version = '2';
+
+// Data model
+//
+// users/{uid}                     Parent profile and push tokens.
+// pairing/{code}                  A box's 6-digit code, waiting for a parent to link it.
+// devices/{deviceUid}             One lockbox. The ID is the box's own sign-in ID.
+//   ownerUid, name, pairingCode   Set by the parent when linking.
+//   policy                        Access rules, set by the parent.
+//   command                       Requests from the parent, e.g. emergency unlock.
+//   status                        Live state, written only by the box.
+// devices/{deviceUid}/events/{id} Access requests, openings and alerts.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isBox(deviceUid) {
+      return signedIn() && request.auth.uid == deviceUid;
+    }
+    function ownsBox(deviceUid) {
+      return signedIn()
+        && get(/databases/$(database)/documents/devices/$(deviceUid)).data.ownerUid == request.auth.uid;
+    }
+
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    match /pairing/{code} {
+      // Only someone who knows the code can look it up.
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.deviceUid == request.auth.uid
+        && code.matches('^[0-9]{6}$');
+      allow delete: if signedIn()
+        && (resource.data.deviceUid == request.auth.uid
+            || ownsBox(resource.data.deviceUid));
+    }
+
+    match /devices/{deviceUid} {
+      allow read: if isBox(deviceUid)
+        || (signedIn() && resource.data.ownerUid == request.auth.uid);
+
+      // Linking: the parent must know the code the box is showing.
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && get(/databases/$(database)/documents/pairing/$(request.resource.data.pairingCode)).data.deviceUid == deviceUid;
+
+      allow update: if
+        // The parent can change anything except who owns the box and its live status.
+        (signedIn()
+          && resource.data.ownerUid == request.auth.uid
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['status']))
+        // The box can only report its status.
+        || (isBox(deviceUid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
+
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+
+      match /events/{eventId} {
+        allow read: if ownsBox(deviceUid);
+        allow create: if (isBox(deviceUid) || ownsBox(deviceUid))
+          && request.resource.data.type is string
+          && request.resource.data.at is timestamp;
+        // Nobody can change an event. Only the parent can clear the log.
+        allow update: if false;
+        allow delete: if ownsBox(deviceUid);
+      }
+    }
+  }
+}
