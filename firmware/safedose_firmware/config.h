@@ -16,6 +16,12 @@ constexpr int PIN_REED = 27;       // reed switch (COM to GND, NC here on our ki
 constexpr int PIN_US_TRIG = 26;    // ultrasonic sensor Trig
 constexpr int PIN_US_ECHO = 25;    // ultrasonic sensor Echo, through the 1k/2k divider
 
+// Screen (3.2" ILI9341). It also uses the ESP32's main SPI pins:
+// SCK = 18, SDI (MOSI) = 23, SDO (MISO) = 19.
+constexpr int PIN_TFT_CS = 5;
+constexpr int PIN_TFT_DC = 16;
+constexpr int PIN_TFT_RST = 17;
+
 // The bottle counts as present when something is at least this much closer
 // than the empty box's far wall (whichever is larger).
 constexpr float BOTTLE_MARGIN_CM = 2.0;

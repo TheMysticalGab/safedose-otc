@@ -8,6 +8,7 @@
 // Step 4: the ultrasonic sensor sees whether the bottle is in place, and
 //         alerts the parent if it isn't put back in time.
 // Step 5: the servo moves the bolt to lock and unlock the box.
+// Step 6: the screen shows the pairing code, lock state, next dose and bottle.
 //
 // How a dose works:
 //   1. Press the button. If the schedule allows a dose, the box unlocks.
@@ -36,7 +37,7 @@
 //   a  then a number, e.g. a120: move the servo to that angle (for finding the right angles)
 //   r  forget this box and start over as a new one
 //
-// Libraries: ArduinoJson and ESP32Servo (Library Manager). Board: "ESP32 Dev Module".
+// Libraries: ArduinoJson, ESP32Servo and Adafruit ILI9341 (Library Manager). Board: "ESP32 Dev Module".
 // Wi-Fi name and password go in secrets.h (copy secrets.example.h).
 
 #include <ESP32Servo.h>
@@ -49,6 +50,7 @@
 #include "access_policy.h"
 #include "cloud.h"
 #include "config.h"
+#include "display.h"
 #include "secrets.h"
 
 // --- State ---------------------------------------------------------------
@@ -173,6 +175,11 @@ String formatWait(int64_t ms) {
 void connectWiFi() {
   const Led before = led;  // restored once connected
   led = Led::Connecting;
+  Screen screen;
+  screen.headline = "Wi-Fi";
+  screen.line1 = "Connecting to";
+  screen.line2 = WIFI_SSID;
+  displayShow(screen);
   Serial.printf("Connecting to Wi-Fi \"%s\"", WIFI_SSID);
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
@@ -537,7 +544,7 @@ void checkBottle() {
   if (bottleState == 0 && !overdueSent && bottleOutSince &&
       millis() - bottleOutSince >= (uint32_t)returnMinutes * 60000UL) {
     overdueSent = true;
-    Serial.printf("ALERT: the bottle hasn't been put back for %d minutes.\n", returnMinutes);
+    Serial.printf("ALERT: the bottle hasn't been put back for %d minute%s.\n", returnMinutes, returnMinutes == 1 ? "" : "s");
     if (linked) {
       logEvent("return_overdue");
       alertParent(String("The bottle hasn't been put back for ") + returnMinutes +
@@ -633,6 +640,66 @@ void handleButton() {
   logEvent("access_denied", denyReasonName(d.reason), d.nextAllowedAt);
 }
 
+// --- Screen ----------------------------------------------------------------
+
+// What the screen should show right now. Cheap to call often: it only redraws
+// when something changed (the next-dose countdown changes once a minute).
+void updateDisplay() {
+  Screen s;
+  if (!linked) {
+    if (pairingCode.length()) {
+      s.headline = pairingCode;
+      s.line1 = "To link this box, open";
+      s.line2 = "the app, tap Link a box";
+      s.line3 = "and enter this code.";
+    } else {
+      s.headline = "Starting";
+      s.line1 = "Connecting to SafeDose...";
+    }
+    s.footer = WiFi.isConnected() ? "Online" : "Wi-Fi disconnected";
+    displayShow(s);
+    return;
+  }
+
+  if (lidForced) {
+    s.headline = "ALERT";
+    s.tone = Tone::Danger;
+    s.line2 = "Opened while locked";
+  } else if (bottleState == 0 && overdueSent) {
+    s.headline = "RETURN BOTTLE";
+    s.tone = Tone::Danger;
+    s.line2 = "Put the bottle back";
+  } else if (lidOpen) {
+    s.headline = "LID OPEN";
+    s.tone = Tone::Caution;
+  } else if (unlocked) {
+    s.headline = "UNLOCKED";
+    s.tone = Tone::Caution;
+  } else {
+    s.headline = "LOCKED";
+    s.tone = Tone::Good;
+  }
+
+  s.line1 = hasPolicy ? medicineName : "No medicine set up";
+  if (!s.line2.length()) {
+    if (unlocked) {
+      s.line2 = "Press again to lock";
+    } else if (!hasPolicy) {
+      s.line2 = "Set it up in the app";
+    } else {
+      const int64_t now = nowMs();
+      const AccessDecision d = checkAccess(&policy, grants, grantCount, now);
+      if (d.allowed) s.line2 = "Dose available now";
+      else if (d.reason == DenyReason::CourseOver) s.line2 = "Days of use are over";
+      else if (d.nextAllowedAt == NEVER) s.line2 = "No more doses";
+      else s.line2 = "Next dose in " + formatWait(d.nextAllowedAt - now);
+    }
+  }
+  if (bottleState >= 0) s.line3 = bottleState ? "Bottle in place" : "Bottle taken out";
+  s.footer = boxName + (WiFi.isConnected() ? " - online" : " - offline");
+  displayShow(s);
+}
+
 // --- Serial commands -------------------------------------------------------
 
 void printStatus() {
@@ -719,6 +786,12 @@ void setup() {
   Serial.begin(115200);
   pinMode(PIN_STATUS_LED, OUTPUT);
   xTaskCreate(ledTask, "led", 2048, nullptr, 1, nullptr);
+  displayBegin();
+  {
+    Screen screen;
+    screen.headline = "Starting";
+    displayShow(screen);
+  }
   pinMode(PIN_BUTTON, INPUT_PULLUP);
   pinMode(PIN_REED, INPUT_PULLUP);
   lockServo.setPeriodHertz(50);
@@ -764,5 +837,11 @@ void loop() {
   if (!WiFi.isConnected()) connectWiFi();
   if (millis() - lastPollAt >= POLL_MS) sync();
   if (linked && millis() - lastHeartbeatAt >= HEARTBEAT_MS) reportStatus();
+  static uint32_t lastScreenRefresh = 0;
+  if (millis() - lastScreenRefresh >= 60000) {
+    lastScreenRefresh = millis();
+    displayRefresh();
+  }
+  updateDisplay();
   delay(10);
 }

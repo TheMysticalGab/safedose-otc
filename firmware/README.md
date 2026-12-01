@@ -8,7 +8,7 @@ Arduino firmware for the ESP32 inside the SafeDose box. It connects to the same 
    - Open **Arduino IDE → Settings**. Under **Additional boards manager URLs**, add:
      `https://espressif.github.io/arduino-esp32/package_esp32_index.json`
    - Open **Boards Manager** (left sidebar), search **esp32**, and install **esp32 by Espressif Systems**.
-2. **Install the library.** In **Library Manager**, install **ArduinoJson** by Benoit Blanchon.
+2. **Install the libraries.** In **Library Manager**, install **ArduinoJson** (Benoit Blanchon), **ESP32Servo** (Kevin Harrington) and **Adafruit ILI9341** (Adafruit; accept its extra libraries when asked).
 3. **Add your Wi-Fi.** In `safedose_firmware/`, copy `secrets.example.h` to `secrets.h` and fill in your Wi-Fi name and password. The ESP32 only works with **2.4 GHz** networks. `secrets.h` is ignored by git, so your password never gets committed.
 
 ## Uploading
@@ -44,6 +44,7 @@ The board keeps its identity after a restart, so it stays linked. To start over 
 | `config.h` | Firebase project, pins and timing |
 | `secrets.h` | Your Wi-Fi name and password (not in git) |
 | `google_roots.h` | Certificates used to check the connection really goes to Google |
-| `access_policy.h`, `access_policy.cpp` | The dosing rule check, the same as the app's. Used once the button is added |
+| `display.h`, `display.cpp` | The screen: pairing code, lock state, next dose and bottle |
+| `access_policy.h`, `access_policy.cpp` | The dosing rule check, the same as the app's |
 
 Wiring for the later steps is in [docs/design/wiring.md](../docs/design/wiring.md).
