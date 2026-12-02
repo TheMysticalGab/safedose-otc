@@ -5,7 +5,7 @@ The mobile app turns a medicine's barcode into its official drug label. This pag
 ## Overview
 
 ```mermaid
-flowchart TD
+flowchart LR
     Start([Parent scans the barcode<br/>or types the number]) --> Normalize
 
     Normalize["Clean up the barcode<br/>UPC-A, UPC-E or EAN-13<br/>→ 13-digit form"] --> OpenFDA
